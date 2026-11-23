@@ -85,9 +85,10 @@ function onKey(event: KeyboardEvent) {
   if (event.altKey || event.ctrlKey || event.metaKey) return
   if (event.key === 'ArrowRight' || event.key === 'j') { stop(); next(); event.preventDefault() }
   else if (event.key === 'ArrowLeft' || event.key === 'k') { stop(); prev(); event.preventDefault() }
-  else if (event.key === ' ' && target?.tagName !== 'BUTTON') { togglePlay(); event.preventDefault() }
-  else if (event.key === 'Home') { stop(); go(0) }
-  else if (event.key === 'End') { stop(); go(lesson.value.steps.length - 1) }
+  // Space on a focused button, link or <summary> activates it instead of toggling playback.
+  else if (event.key === ' ' && !target?.closest('button, a[href], summary, [role="button"]')) { togglePlay(); event.preventDefault() }
+  else if (event.key === 'Home') { stop(); go(0); event.preventDefault() }
+  else if (event.key === 'End') { stop(); go(lesson.value.steps.length - 1); event.preventDefault() }
 }
 onMounted(() => window.addEventListener('keydown', onKey))
 onBeforeUnmount(() => { window.removeEventListener('keydown', onKey); stop() })

@@ -11,6 +11,8 @@ const resume = computed(() => {
   const lesson = last && lessonById(last.id)
   return lesson && !completed.value.includes(lesson.id) ? { lesson, step: last!.step } : null
 })
+// Track names contain spaces and "&"; aria-labelledby needs a single, space-free id.
+const trackId = (name: string) => 't-' + name.toLowerCase().replace(/[^a-z0-9]+/g, '-')
 const doneCount = computed(() => completed.value.filter(id => lessonById(id)).length)
 </script>
 
@@ -40,9 +42,9 @@ const doneCount = computed(() => completed.value.filter(id => lessonById(id)).le
     </section>
 
     <div id="tracks">
-      <section v-for="track in byTrack" :key="track.name" class="track" :aria-labelledby="'t-' + track.name">
+      <section v-for="track in byTrack" :key="track.name" class="track" :aria-labelledby="trackId(track.name)">
         <div class="track-head">
-          <h2 :id="'t-' + track.name">{{ track.name }}</h2>
+          <h2 :id="trackId(track.name)">{{ track.name }}</h2>
           <p>{{ track.blurb }}</p>
           <span class="count">{{ track.lessons.length }} {{ track.lessons.length === 1 ? 'lesson' : 'lessons' }}</span>
         </div>
