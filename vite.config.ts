@@ -38,6 +38,12 @@ self.addEventListener('fetch', event => {
   const url = new URL(event.request.url);
   if (event.request.method !== 'GET' || url.origin !== self.location.origin) return;
   const path = url.pathname;
+  if (event.request.mode === 'navigate') {
+    // Single-page app: every page is index.html. Network first so updates show up, cache when offline.
+    event.respondWith(fetch(event.request).catch(async () =>
+      (await caches.open(cacheName).then(cache => cache.match('/'))) || Response.error()));
+    return;
+  }
   if (!shell.includes(path)) return;
   event.respondWith(caches.open(cacheName).then(async cache =>
     (await cache.match(path)) || fetch(event.request)));

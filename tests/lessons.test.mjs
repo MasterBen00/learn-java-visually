@@ -1,20 +1,86 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { javaHash, bucketIndex, lessons } from '../src/lessons.ts'
+import { javaHash, bucketIndex, isRef } from '../src/lessons/engine.ts'
+import { lessons, tracks } from '../src/lessons/index.ts'
 
-test('the actual Java hash collides for Aa and BB', () => {
+test('Java String.hashCode is reproduced exactly', () => {
   assert.equal(javaHash('Aa'), 2112)
   assert.equal(javaHash('BB'), 2112)
-  assert.equal(bucketIndex('Aa', 16), 0)
-  assert.equal(bucketIndex('Ao', 16), 14)
+  assert.equal(javaHash('hello'), 99162322)
+  assert.equal(bucketIndex(javaHash('Aa'), 16), 0)
+  assert.equal(bucketIndex(javaHash('Ao'), 16), 14)
 })
-test('all lesson states address a valid highlighted line', () => {
+
+test('there is a real curriculum', () => {
+  assert.ok(lessons.length >= 15, `only ${lessons.length} lessons`)
+  const ids = new Set(lessons.map(lesson => lesson.id))
+  assert.equal(ids.size, lessons.length, 'lesson ids are unique')
   for (const lesson of lessons) {
-    assert.ok(lesson.steps.length >= 5)
-    for (const step of lesson.steps) {
-      assert.ok(step.line >= 1 && step.line <= lesson.code.length)
-      assert.ok(step.groups.every(group => group.items.length))
-    }
+    assert.match(lesson.id, /^[a-z0-9-]+$/)
+    assert.ok(tracks.some(track => track.name === lesson.track), `${lesson.id}: unknown track`)
+    assert.match(lesson.reference.url, /^https:\/\//)
+    assert.ok(lesson.simplifies.length > 40, `${lesson.id}: explain the simplifications`)
+  }
+  for (const track of tracks) assert.ok(lessons.some(lesson => lesson.track === track.name), `${track.name} is empty`)
+})
+
+test('lessons target Java 25, not older JDK docs', () => {
+  for (const lesson of lessons) {
+    assert.doesNotMatch(lesson.reference.url, /se(8|11|17|21)\b|javase\/(8|11|17|21)\//, lesson.id)
   }
 })
 
+for (const lesson of lessons) {
+  test(`${lesson.id}: every step is consistent`, () => {
+    assert.ok(lesson.steps.length >= 6, 'at least six steps')
+    assert.ok(lesson.steps.some(step => step.quiz), 'has a prediction quiz')
+    let printed = 0
+    for (const [index, step] of lesson.steps.entries()) {
+      const where = `step ${index + 1} (${step.title})`
+      assert.ok(step.line >= 1 && step.line <= lesson.code.length, `${where}: line in range`)
+      assert.ok(lesson.code[step.line - 1].trim(), `${where}: highlights a non-empty line`)
+      assert.ok(step.text.length > 20, `${where}: has an explanation`)
+
+      const ids = new Set(step.scene.regions.flatMap(region => region.objs.map(obj => obj.id)))
+      const cells = [
+        ...step.scene.stacks.flatMap(stack => stack.frames.flatMap(frame => frame.vars)),
+        ...step.scene.regions.flatMap(region => region.objs.flatMap(obj => obj.cells)),
+      ]
+      for (const cell of cells) {
+        if (isRef(cell.value)) assert.ok(ids.has(cell.value.ref), `${where}: ${cell.name} points at missing ${cell.value.ref}`)
+      }
+
+      assert.ok(step.scene.output.length >= printed, `${where}: console output never disappears`)
+      printed = step.scene.output.length
+
+      if (step.quiz) {
+        const { options, answer, why } = step.quiz
+        assert.ok(options.length >= 2 && options.length <= 4, `${where}: 2–4 options`)
+        assert.equal(new Set(options).size, options.length, `${where}: options are distinct`)
+        assert.ok(answer >= 0 && answer < options.length, `${where}: answer index valid`)
+        assert.ok(why.length > 20, `${where}: quiz explains the answer`)
+      }
+    }
+    assert.ok(lesson.steps.at(-1).scene.output.length > 0 || lesson.id === 'generational-gc', 'ends with visible output')
+  })
+}
+
+test('quiz answers match what the program prints next', () => {
+  const checks = {
+    'values-and-references': '5 6 9',
+    'stack-and-heap': '8',
+    'arrays': '7 2',
+    'hashmap': '3 20',
+    'linkedlist': '[a, b, c] b',
+    'records-patterns': '4.0',
+    'race-condition': '1',
+    'lambdas': '2',
+  }
+  for (const [id, text] of Object.entries(checks)) {
+    const lesson = lessons.find(item => item.id === id)
+    const step = lesson.steps.findIndex(item => item.quiz)
+    const quiz = lesson.steps[step].quiz
+    assert.ok(lesson.steps.at(-1).scene.output.includes(text), `${id} prints ${text}`)
+    assert.ok(quiz.options[quiz.answer].startsWith(text), `${id}: answer is ${text}`)
+  }
+})

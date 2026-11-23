@@ -1,11 +1,55 @@
-# Learn Java Visually
+# Java, visually
 
-Choose Stack & heap, HashMap, or Generational GC. Use **Next step**, **Back**, and **Reset** to walk through a curated Java snippet. The current line and changes to the runtime model are highlighted. Each lesson includes its JDK 21 reference and a description of what the model simplifies.
+**java.baniamin.com** · Interactive Java 25 lessons. Step through short programs and watch the stack, the heap and every reference change as each line runs, then predict what happens next.
 
-A first visit to the production build on HTTPS or localhost installs a same-origin service worker and caches the lessons, so they can be opened again offline once caching completes. The external JDK references require a connection. All step states are deterministic.
+## Lessons (18)
+
+| Track | Lessons |
+|---|---|
+| Memory model | Values vs references · Stack & heap · Strings & the pool · Arrays & 2D arrays · Autoboxing & the Integer cache |
+| Collections | ArrayList growth · LinkedList vs ArrayList · HashMap internals · equals() & hashCode() |
+| Objects & types | Inheritance & dynamic dispatch · Records, sealed types & patterns |
+| Methods & errors | Recursion & the call stack · Exceptions & stack unwinding |
+| Functional | Lambdas & captured variables · Streams are lazy |
+| Concurrency | Threads & a race condition · Virtual threads |
+| JVM internals | Generational GC (G1) |
+
+Code samples use Java 25 compact source files (`void main()`, `IO.println`). Each lesson states what its model simplifies and links the Java SE 25 reference.
+
+## Features
+
+- Animated runtime model: thread stacks, frames, heap regions (String pool, Integer cache, Eden/Survivor/Old), objects and arrays, with SVG arrows for every reference and a highlight on whatever the current line changed.
+- Syntax-highlighted source with the current line, console output, and side panels for hashing, dispatch, pipelines and more.
+- "Predict" quizzes at key steps; autoplay pauses until you answer.
+- Playback: back/next, autoplay at 0.5×/1×/2×, scrubber, keyboard (`←` `→` `Space` `Home` `End`), deep links (`/lesson/hashmap?step=4`).
+- Progress and the last lesson are remembered in the browser. Dark and light themes. Works offline after the first visit (service worker).
+
+## Adding a lesson
+
+Lessons are data, written with a small tracer in `src/lessons/engine.ts`:
+
+```ts
+const t = new Trace(`
+  void main() {
+      int[] a = {1, 2};
+  }
+`)
+t.call('main()').step('void main()', 'Enter main', 'main gets a frame.')
+t.alloc('@1', 'int[]', [1, 2]).set('a', ref('@1')).step('int[] a', 'Allocate', 'The array lives on the heap.')
+```
+
+`step()` snapshots the model and records what changed; a line can be given by number or by a unique substring. Add the lesson to a track file and to `src/lessons/index.ts`. `npm test` checks every lesson: lines in range, references point at existing objects, output never disappears, quizzes have valid answers.
 
 ## Run and deploy
 
-From this directory with Node 22.12+ (Node 24 recommended), run `npm ci` and `npm run dev`. Run `npm test` to verify the hash example and lesson structure. For offline testing, run `npm run build` and `npm run preview`, open the preview once, wait for the service worker to take control, then reload with the browser offline.
+Node 22.12+ (Node 24 recommended):
 
-Run `npx wrangler login` to authenticate, then run `npm run deploy`. The [Workers Static Assets configuration](https://developers.cloudflare.com/workers/static-assets/) publishes only `dist/` under the configured Worker name. Change the name in `wrangler.jsonc` if it is already taken in your account. The service worker runs in the browser.
+```sh
+npm ci
+npm run dev        # local dev server
+npm test           # lesson integrity tests
+npm run build      # type-check + production build into dist/
+npm run deploy     # build + wrangler deploy (Worker "learn-java-visually", java.baniamin.com)
+```
+
+Static assets on Cloudflare Workers with single-page-application fallback, so deep links work. Vue 3, Vue Router, TypeScript and Vite; fonts are self-hosted.
