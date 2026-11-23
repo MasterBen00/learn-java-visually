@@ -219,13 +219,13 @@ function gc(): Lesson {
     .step('// young collection #2', 'Promotion', '@1 survives again. Objects that keep surviving are promoted to an Old region, which is collected less often.')
   t.set('kept', null).tone('@1', 'garbage', 'unreachable')
     .step('kept = null', 'Old garbage', '@1 is now unreachable, but young collections ignore Old regions. It stays until a concurrent marking cycle notices.')
-  t.drop('@1').panel('Other collectors', ['ZGC: -XX:+UseZGC, generational since JDK 21, sub-millisecond pauses', 'Parallel: -XX:+UseParallelGC, max throughput', 'Serial: small heaps and containers'])
+  t.drop('@1').panel('Other collectors', ['ZGC: -XX:+UseZGC, generational (the only mode since JDK 24), sub-millisecond pauses', 'Parallel: -XX:+UseParallelGC, max throughput', 'Serial: small heaps and containers'])
     .step('// mixed collection', 'Mixed collection', 'After marking, G1 runs a mixed collection that also evacuates Old regions with lots of garbage, reclaiming @1.')
   return {
     id: 'generational-gc', title: 'Generational GC (G1)', track: 'JVM internals', level: 'Advanced', glyph: '♻',
     summary: 'Eden, Survivor and Old regions, promotion, and why garbage is free to collect.',
     code: t.code, steps: t.steps,
-    simplifies: 'Collections here are scripted events; real ones are triggered by allocation pressure. G1’s tenuring threshold is adaptive (up to 15), not 2, and large arrays may be allocated directly as humongous objects.',
+    simplifies: 'Collections here are scripted events; real ones are triggered by allocation pressure. G1 is the default on server-class machines; with one CPU or under about 1.8 GB of memory the JVM picks Serial instead. G1’s tenuring threshold is adaptive (up to 15), not 2, and large arrays may be allocated directly as humongous objects.',
     reference: { label: 'G1 garbage collector (Java SE 25 GC tuning guide)', url: 'https://docs.oracle.com/en/java/javase/25/gctuning/garbage-first-g1-garbage-collector1.html' },
   }
 }

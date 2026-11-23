@@ -145,7 +145,7 @@ function arrays(): Lesson {
   t.alloc('@1', 'int[3]', [0, 0, 0], { note: 'defaults to 0' }).set('scores', ref('@1'))
     .step('int[] scores = new int[3]', 'Allocate an int array', 'new int[3] creates three int slots, each set to the default value 0.')
   t.put('@1', 1, 42).step('scores[1] = 42', 'Index from zero', 'Index 1 is the second slot. Indexes run from 0 to length − 1; anything else throws ArrayIndexOutOfBoundsException.')
-  t.alloc('@2', 'int[][2]', [null, null], { note: 'rows not created yet' }).set('grid', ref('@2'))
+  t.alloc('@2', 'int[2][]', [null, null], { note: 'rows not created yet' }).set('grid', ref('@2'))
     .step('int[][] grid = new int[2][]', 'A 2D array is an array of arrays', 'Java has no true 2D arrays. grid is an array of two references to int[] rows, and both start as null.')
   t.alloc('@3', 'int[3]', [1, 2, 3]).put('@2', 0, ref('@3'))
     .step('grid[0] = new int[]{1, 2, 3}', 'Create the first row', 'A new int[3] is created and its reference is stored in grid[0].')
@@ -204,7 +204,7 @@ function integerCache(): Lesson {
     id: 'integer-cache', title: 'Autoboxing & the Integer cache', track: 'Memory model', level: 'Intermediate', glyph: '⧉',
     summary: 'Why Integer 127 == 127 but 128 != 128, and what the compiler inserts for you.',
     code: t.code, steps: t.steps,
-    simplifies: 'Only one of the 256 cached objects is drawn. The upper bound can be raised with -XX:AutoBoxCacheMax. The Integer constructors are deprecated for removal, so valueOf is the only way autoboxing creates objects.',
+    simplifies: 'Only one of the 256 cached objects is drawn. The upper bound can be raised with -XX:AutoBoxCacheMax. javac always boxes through valueOf, and JLS §5.1.7 guarantees the same object for −128…127; the Integer constructors that bypass the cache are deprecated for removal.',
     reference: { label: 'Integer.valueOf (Java SE 25)', url: API + 'Integer.html#valueOf(int)' },
   }
 }

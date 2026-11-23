@@ -131,7 +131,7 @@ function hashMap(): Lesson {
       answer: 0,
       why: 'Putting "Aa" again replaced its value instead of adding an entry, so size is 3. v was read earlier as 20.',
     })
-  t.out('3 20').unpanel('Replace').panel('Later on', ['size > threshold (12) → table doubles to 32 and nodes are split', 'one bucket with ≥ 8 nodes (table ≥ 64) → becomes a red-black tree', 'so even bad hashes stay O(log n)'])
+  t.out('3 20').unpanel('Replace').panel('Later on', ['size > threshold (12) → table doubles to 32 and nodes are split', 'a bucket already holding 8 nodes gets another → red-black tree', '(only if the table has ≥ 64 buckets; smaller tables resize instead)', 'a tree bin shrinks back to a list at ≤ 6 nodes', 'so even bad hashes stay O(log n)'])
     .step('IO.println', 'Print', 'The map holds three entries. Resizing and tree bins kick in as it fills up.')
   return {
     id: 'hashmap', title: 'HashMap internals', track: 'Collections', level: 'Intermediate', glyph: '#',
