@@ -4,5 +4,14 @@
   "compatibility_date": "2026-06-01",
   "assets": {
     "directory": "./dist"
-  }
+  },
+  "build": {
+    "command": "npm run build"
+  },
+  "routes": [
+    {
+      "pattern": "java.baniamin.com",
+      "custom_domain": true
+    }
+  ]
 }
