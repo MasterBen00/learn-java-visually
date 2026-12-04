@@ -5,7 +5,8 @@ import { lessons, lessonById } from '../lessons'
 import CodePanel from '../components/CodePanel.vue'
 import MemoryView from '../components/MemoryView.vue'
 import QuizCard from '../components/QuizCard.vue'
-import { markDone, remember } from '../progress'
+import RaceExperiment from '../components/RaceExperiment.vue'
+import { completed, markDone, remember } from '../progress'
 
 const props = defineProps<{ id: string }>()
 const route = useRoute()
@@ -15,9 +16,16 @@ const lesson = computed(() => lessonById(props.id)!)
 const position = computed(() => lessons.findIndex(item => item.id === props.id))
 const nextLesson = computed(() => lessons[position.value + 1])
 const prevLesson = computed(() => lessons[position.value - 1])
+const raceLesson = computed(() => props.id === 'race-condition')
+const showExperiment = computed(() =>
+  raceLesson.value && route.query.view !== 'walkthrough' && route.query.step === undefined,
+)
 
 const clamp = (n: number) => Math.min(Math.max(n, 0), lesson.value.steps.length - 1)
-const stepFromQuery = () => clamp((Number(route.query.step) || 1) - 1)
+const stepFromQuery = () => {
+  const value = Number(route.query.step)
+  return Number.isInteger(value) ? clamp(value - 1) : 0
+}
 
 const index = ref(stepFromQuery())
 const answers = ref<Record<number, number>>({})
@@ -64,9 +72,11 @@ function pick(choice: number) {
 }
 
 watch(index, value => {
-  router.replace({ query: value ? { step: value + 1 } : {} })
-  remember(lesson.value.id, value + 1)
-  if (isLast.value) markDone(lesson.value.id)
+  if (showExperiment.value) return
+  router.replace({ query: {
+    ...(raceLesson.value ? { view: 'walkthrough' } : {}),
+    ...(value ? { step: value + 1 } : {}),
+  } })
 })
 watch(() => props.id, () => {
   stop()
@@ -77,9 +87,15 @@ watch(() => route.query.step, () => {
   const fromUrl = stepFromQuery()
   if (fromUrl !== index.value) index.value = fromUrl
 })
+watch(showExperiment, active => { if (active) stop() })
+watch([lesson, showExperiment, index], ([current, experiment, position]) => {
+  remember(current.id, position + 1, experiment ? 'experiment' : undefined)
+  if (!experiment && isLast.value) markDone(current.id)
+}, { immediate: true })
 watch(lesson, value => { document.title = `${value.title} · Java, visually` }, { immediate: true })
 
 function onKey(event: KeyboardEvent) {
+  if (showExperiment.value) return
   const target = event.target as HTMLElement | null
   if (target && ['INPUT', 'SELECT', 'TEXTAREA'].includes(target.tagName)) return
   if (event.altKey || event.ctrlKey || event.metaKey) return
@@ -105,6 +121,23 @@ onBeforeUnmount(() => { window.removeEventListener('keydown', onKey); stop() })
     </div>
     <p class="lesson-sub">{{ lesson.summary }}</p>
 
+    <nav v-if="raceLesson" class="race-actions race-nav" aria-label="Race condition lesson view">
+      <RouterLink :to="{ name: 'lesson', params: { id }, query: {} }" class="btn"
+                  :class="{ 'btn-primary': showExperiment }" :aria-current="showExperiment ? 'page' : undefined">Experiment</RouterLink>
+      <RouterLink :to="{ name: 'lesson', params: { id }, query: { view: 'walkthrough' } }" class="btn"
+                  :class="{ 'btn-primary': !showExperiment }" :aria-current="!showExperiment ? 'page' : undefined">Walkthrough</RouterLink>
+    </nav>
+    <template v-if="showExperiment">
+      <RaceExperiment />
+      <nav class="race-actions race-nav" aria-label="Lesson navigation">
+        <RouterLink v-if="prevLesson" class="btn" :to="{ name: 'lesson', params: { id: prevLesson.id } }">
+          ← {{ prevLesson.title }}
+        </RouterLink>
+        <RouterLink v-if="nextLesson && completed.includes(lesson.id)" class="btn btn-primary"
+                    :to="{ name: 'lesson', params: { id: nextLesson.id } }">Next lesson →</RouterLink>
+      </nav>
+    </template>
+    <template v-else>
     <div class="stage">
       <div class="stage-left">
         <section class="panel narration o-narr" aria-live="polite" aria-atomic="true">
@@ -177,5 +210,6 @@ onBeforeUnmount(() => { window.removeEventListener('keydown', onKey); stop() })
       <RouterLink v-else-if="nextLesson" class="btn btn-primary" :to="{ name: 'lesson', params: { id: nextLesson.id } }">Next lesson</RouterLink>
       <RouterLink v-else class="btn btn-primary" to="/">Done</RouterLink>
     </div>
+    </template>
   </main>
 </template>

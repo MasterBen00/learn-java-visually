@@ -175,6 +175,18 @@ button, select, input { font: inherit; color: inherit; }
 .panel-head .legend { display: inline-flex; align-items: center; gap: 6px; text-transform: none; letter-spacing: 0; }
 .panel-head .legend i { width: 9px; height: 9px; border-radius: 3px; background: var(--chg-line); box-shadow: 0 0 8px var(--chg-line); }
 
+.race-nav { margin-top: 18px; }
+.race-stage { margin-top: 16px; }
+.race-controls { display: grid; gap: 10px; }
+.race-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.race-actions button[aria-pressed="true"] { border-color: var(--a2); }
+.race-turns { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.race-turns li {
+  padding: 4px 9px; font: 13px var(--mono);
+  background: var(--surface-2); color: var(--muted); border: 1px solid var(--border); border-radius: 6px;
+}
+.race-turns [aria-current="step"] { border-color: var(--a2); color: var(--text); }
+
 /* code */
 .code-panel { background: #0b0d16; border-color: rgba(255, 255, 255, 0.08); color: #e6e8f5; }
 .code-panel .panel-head { border-color: rgba(255, 255, 255, 0.08); color: #6f7492; }

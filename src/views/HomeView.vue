@@ -8,8 +8,9 @@ const totalQuizzes = lessons.reduce((sum, lesson) => sum + lesson.steps.filter(s
 const byTrack = computed(() => tracks.map(track => ({ ...track, lessons: lessons.filter(lesson => lesson.track === track.name) })))
 const resume = computed(() => {
   const last = lastVisited.value
-  const lesson = last && lessonById(last.id)
-  return lesson && !completed.value.includes(lesson.id) ? { lesson, step: last!.step } : null
+  if (!last) return null
+  const lesson = lessonById(last.id)
+  return lesson && !completed.value.includes(lesson.id) ? { lesson, step: last.step, view: last.view } : null
 })
 // Track names contain spaces and "&"; aria-labelledby needs a single, space-free id.
 const trackId = (name: string) => 't-' + name.toLowerCase().replace(/[^a-z0-9]+/g, '-')
@@ -23,7 +24,8 @@ const doneCount = computed(() => completed.value.filter(id => lessonById(id)).le
       <h1>See what the JVM does, <span class="grad">one line at a time.</span></h1>
       <p class="lead">Step through short Java programs and watch the stack, the heap and every reference change as each line runs. Predict what happens next, then see if you were right.</p>
       <div class="hero-cta">
-        <RouterLink v-if="resume" class="btn btn-primary" :to="{ name: 'lesson', params: { id: resume.lesson.id }, query: { step: resume.step } }">
+        <RouterLink v-if="resume" class="btn btn-primary"
+                    :to="{ name: 'lesson', params: { id: resume.lesson.id }, query: resume.view === 'experiment' ? {} : { step: resume.step } }">
           Continue: {{ resume.lesson.title }}
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
         </RouterLink>

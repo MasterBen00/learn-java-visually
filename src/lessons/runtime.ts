@@ -1,21 +1,11 @@
 import { Trace, ref } from './engine.ts'
 import type { Lesson } from './engine.ts'
+import { raceSource } from './race.ts'
 
 const API = 'https://docs.oracle.com/en/java/javase/25/docs/api/java.base/'
 
 function race(): Lesson {
-  const t = new Trace(`
-    class Counter { int count; }
-
-    void main() throws Exception {
-        var c = new Counter();
-        Runnable task = () -> c.count++;
-        var t1 = Thread.ofPlatform().start(task);
-        var t2 = Thread.ofPlatform().start(task);
-        t1.join(); t2.join();
-        IO.println(c.count);
-    }
-  `, { threads: ['main', 'T1', 'T2'] })
+  const t = new Trace(raceSource('plain'), { threads: ['main', 'T1', 'T2'] })
   t.threadNote('T1', 'not started').threadNote('T2', 'not started')
   t.call('main()').step('void main()', 'One thread so far', 'Every thread has its own stack. The heap is shared by all of them.')
   t.alloc('@1', 'Counter', { count: 0 }, { note: 'shared' }).set('c', ref('@1'))
@@ -36,14 +26,14 @@ function race(): Lesson {
   })
   t.put('@1', 'count', 1).ret('T1').threadNote('T1', 'finished').step('Runnable task', 'T1 writes 1', 'T1 adds 1 to the 0 it read and writes 1. Its thread ends.')
   t.put('@1', 'count', 1).ret('T2').threadNote('T2', 'finished').step('Runnable task', 'T2 writes 1', 'T2 also writes 0 + 1 = 1, overwriting T1’s result. One increment is lost.')
-  t.out('1').panel('Fixes', ['AtomicInteger.incrementAndGet(): one atomic compare-and-set', 'synchronized (lock) { count++; }', 'or avoid shared mutable state'])
+  t.out('1').panel('Fixes', ['AtomicInteger.incrementAndGet(): one atomic increment', 'synchronized (lock) { count++; }', 'or avoid shared mutable state'])
     .unpanel('count++ is really three steps')
-    .step('IO.println(c.count)', 'Prints 1, not 2', 'join() waits for both threads. With this interleaving the result is 1. Most runs print 2, which is exactly why race conditions are hard to find.')
+    .step('IO.println(c.count)', 'One increment is lost', 'join() waits for both threads. This interleaving prints 1 because both threads read 0 before either writes.')
   return {
     id: 'race-condition', title: 'Threads & a race condition', track: 'Concurrency', level: 'Advanced', glyph: '⇉',
     summary: 'Two threads, one counter, and the lost update hiding inside count++.',
     code: t.code, steps: t.steps,
-    simplifies: 'This is one possible interleaving, scripted to show the bug. Without synchronization the Java memory model also allows threads to see stale values from CPU caches. Thread objects are shown only as the T1 and T2 stacks.',
+    simplifies: 'This model shows one possible interleaving and treats each read as seeing the latest write. The Java memory model gives unsynchronized code weaker visibility guarantees. Thread objects are shown as stacks.',
     reference: { label: 'JLS 25 §17.4 Memory model', url: 'https://docs.oracle.com/javase/specs/jls/se25/html/jls-17.html#jls-17.4' },
   }
 }

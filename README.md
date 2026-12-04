@@ -21,6 +21,7 @@ Code samples use Java 25 compact source files (`void main()`, `IO.println`). Eac
 - Animated runtime model: thread stacks, frames, heap regions (String pool, Integer cache, Eden/Survivor/Old), objects and arrays, with SVG arrows for every reference and a highlight on whatever the current line changed.
 - Syntax-highlighted source with the current line, console output, and side panels for hashing, dispatch, pipelines and more.
 - "Predict" quizzes at key steps; autoplay pauses until you answer.
+- The race-condition lesson lets you schedule T1 and T2, then step through the same sequence using a plain or atomic counter. The original walkthrough and step links are still available.
 - Playback: back/next, autoplay at 0.5×/1×/2×, scrubber, keyboard (`←` `→` `Space` `Home` `End`), deep links (`/lesson/hashmap?step=4`).
 - Progress and the last lesson are remembered in the browser. Dark and light themes. Works offline after the first visit (service worker).
 

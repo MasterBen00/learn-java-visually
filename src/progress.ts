@@ -17,7 +17,8 @@ function write(key: string, value: unknown) {
 }
 
 export const completed = ref<string[]>(read(DONE, []))
-export const lastVisited = ref<{ id: string; step: number } | null>(read(LAST, null))
+type Visit = { id: string; step: number; view?: 'experiment' }
+export const lastVisited = ref<Visit | null>(read(LAST, null))
 
 export function markDone(id: string) {
   if (completed.value.includes(id)) return
@@ -25,8 +26,8 @@ export function markDone(id: string) {
   write(DONE, completed.value)
 }
 
-export function remember(id: string, step: number) {
-  lastVisited.value = { id, step }
+export function remember(id: string, step: number, view?: Visit['view']) {
+  lastVisited.value = { id, step, view }
   write(LAST, lastVisited.value)
 }
 
