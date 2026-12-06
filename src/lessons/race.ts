@@ -2,7 +2,7 @@ import { Trace, ref } from './engine.ts'
 
 export const raceThreads = ['T1', 'T2'] as const
 export type RaceThread = typeof raceThreads[number]
-export type CounterMode = 'plain' | 'atomic'
+export type CounterMode = 'plain' | 'atomic' | 'synchronized'
 
 const plainTurns = ['read', 'add', 'write'] as const
 const atomicTurns = ['increment'] as const
@@ -10,11 +10,14 @@ const atomicTurns = ['increment'] as const
 export function raceSource(mode: CounterMode) {
   const atomic = mode === 'atomic'
   const header = atomic ? 'import java.util.concurrent.atomic.AtomicInteger;' : 'class Counter { int count; }'
+  const increment = mode === 'synchronized'
+    ? '{ synchronized (c) { c.count++; } }'
+    : atomic ? 'c.incrementAndGet()' : 'c.count++'
   return `${header}
 
 void main() throws Exception {
     var c = new ${atomic ? 'AtomicInteger()' : 'Counter()'};
-    Runnable task = () -> ${atomic ? 'c.incrementAndGet()' : 'c.count++'};
+    Runnable task = () -> ${increment};
     var t1 = Thread.ofPlatform().start(task);
     var t2 = Thread.ofPlatform().start(task);
     t1.join(); t2.join();
@@ -26,9 +29,10 @@ export function canSchedule(schedule: readonly RaceThread[], thread: RaceThread)
   return schedule.filter(choice => choice === thread).length < plainTurns.length
 }
 
-/** Each recorded choice corresponds to one turn in both modes, including turns of finished threads. */
+/** Each recorded choice corresponds to one turn, including turns of finished threads. */
 export function raceReplay(schedule: readonly RaceThread[], mode: CounterMode): Trace {
-  const operations = mode === 'atomic' ? atomicTurns : plainTurns
+  const operations = mode === 'plain' ? plainTurns : atomicTurns
+  const synchronized = mode === 'synchronized'
   const trace = new Trace(raceSource(mode), { threads: ['main', ...raceThreads] })
   const progress = { T1: 0, T2: 0 }
   const register = { T1: 0, T2: 0 }
@@ -43,7 +47,9 @@ export function raceReplay(schedule: readonly RaceThread[], mode: CounterMode): 
   trace.step('Runnable task', 'Both threads are ready',
     mode === 'plain'
       ? 'Choose a thread to read, add, or write. Both threads share the same counter.'
-      : 'Each thread increments the current shared value in one operation on its first turn.')
+      : synchronized
+        ? 'The model schedules the whole synchronized block in one turn. Both threads use the same monitor.'
+        : 'Each thread increments the current shared value in one operation on its first turn.')
 
   for (const thread of schedule) {
     const operation = operations[progress[thread]]
@@ -76,8 +82,10 @@ export function raceReplay(schedule: readonly RaceThread[], mode: CounterMode): 
         }
         case 'increment':
           trace.put('@1', field, ++count)
-          title = `${thread} increments to ${count}`
-          text = 'The atomic operation adds one to the current shared value and finishes this thread.'
+          title = synchronized ? `${thread} increments under lock to ${count}` : `${thread} increments to ${count}`
+          text = synchronized
+            ? `${thread} acquires the counter monitor, reads, adds, writes, and releases it without another thread entering.`
+            : 'The atomic operation adds one to the current shared value and finishes this thread.'
           break
       }
       const next = operations[progress[thread]]

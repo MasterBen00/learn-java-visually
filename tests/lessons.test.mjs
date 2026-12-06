@@ -1,7 +1,34 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import 'vue'
 import { javaHash, bucketIndex, isRef } from '../src/lessons/engine.ts'
 import { lessons, tracks } from '../src/lessons/index.ts'
+
+test('malformed saved progress recovers and accepts new lesson visits', async (t) => {
+  const saved = new Map([
+    ['ljv:done', 'null'],
+    ['ljv:last', JSON.stringify({ id: 'race-condition', step: { old: 2 } })],
+  ])
+  for (const [name, value] of Object.entries({
+    localStorage: { getItem: key => saved.get(key), setItem: (key, item) => saved.set(key, item) },
+    document: { documentElement: { dataset: {} } },
+  })) {
+    const descriptor = Object.getOwnPropertyDescriptor(globalThis, name)
+    Object.defineProperty(globalThis, name, { value, configurable: true })
+    t.after(() => {
+      if (descriptor) Object.defineProperty(globalThis, name, descriptor)
+      else Reflect.deleteProperty(globalThis, name)
+    })
+  }
+
+  const progress = await import('../src/progress.ts')
+  assert.deepEqual(progress.completed.value, [])
+  assert.equal(progress.lastVisited.value, null)
+  progress.markDone('race-condition')
+  progress.remember('race-condition', 2)
+  assert.deepEqual(JSON.parse(saved.get('ljv:done')), ['race-condition'])
+  assert.deepEqual(JSON.parse(saved.get('ljv:last')), { id: 'race-condition', step: 2 })
+})
 
 test('Java String.hashCode is reproduced exactly', () => {
   assert.equal(javaHash('Aa'), 2112)

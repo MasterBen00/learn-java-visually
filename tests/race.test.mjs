@@ -39,3 +39,12 @@ test('partial schedules and multiple replays start from fresh state', () => {
   assert.deepEqual(raceReplay([], 'atomic').steps[0].scene.output, [])
   assert.deepEqual(output(raceReplay(alternating, 'plain')), ['1'])
 })
+
+test('synchronized replay holds the counter monitor for the entire increment', () => {
+  const trace = raceReplay(alternating, 'synchronized')
+  assert.equal(trace.steps.length, alternating.length + 1)
+  assert.match(trace.code.join('\n'), /synchronized \(c\) \{ c\.count\+\+; \}/)
+  assert.equal(trace.steps[1].title, 'T1 increments under lock to 1')
+  assert.equal(trace.steps[3].title, 'T1 is finished')
+  assert.deepEqual(output(trace), ['2'])
+})

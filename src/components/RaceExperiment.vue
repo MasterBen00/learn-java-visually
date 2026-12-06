@@ -63,6 +63,8 @@ function reset() {
                   @click="startReplay('plain')">Replay plain counter</button>
           <button type="button" class="btn" :aria-pressed="replay?.mode === 'atomic'" :disabled="!schedule.length"
                   @click="startReplay('atomic')">Replay atomic counter</button>
+          <button type="button" class="btn" :aria-pressed="replay?.mode === 'synchronized'" :disabled="!schedule.length"
+                  @click="startReplay('synchronized')">Replay synchronized counter</button>
           <button type="button" class="btn btn-ghost" :disabled="!schedule.length" @click="reset">Reset schedule</button>
         </div>
       </section>
@@ -84,8 +86,8 @@ function reset() {
       <CodePanel class="o-code" :code="trace.code" :line="step.line" :visited="visited" />
       <details class="panel about o-extra">
         <summary>How replay works</summary>
-        <p>Replay keeps every T1 and T2 choice. A plain increment takes three turns. An atomic increment finishes in one turn, so later turns for that thread are skipped.</p>
-        <p>The experiment illustrates interleaving. It treats a read as seeing the latest write and models the atomic increment as one indivisible operation.</p>
+        <p>Replay keeps every T1 and T2 choice. A plain increment takes three turns. The atomic increment and the synchronized block each finish in one simulated turn, so later turns for that thread are skipped.</p>
+        <p>The model treats reads as seeing the latest write. In real Java the scheduler may pause a thread holding a monitor. Other threads still have to wait for that monitor before entering the same block.</p>
         <p><a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/util/concurrent/atomic/AtomicInteger.html#incrementAndGet()" target="_blank" rel="noopener noreferrer">Java 25 AtomicInteger reference</a></p>
       </details>
     </div>
