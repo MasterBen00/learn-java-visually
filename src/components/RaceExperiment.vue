@@ -13,11 +13,28 @@ const turn = computed(() => replay.value?.turn ?? schedule.value.length)
 const trace = computed(() => raceReplay(schedule.value, mode.value))
 const step = computed(() => trace.value.steps[turn.value])
 const visited = computed(() => new Set(trace.value.steps.slice(0, turn.value).map(item => item.line)))
+const counterModes = [
+  { mode: 'plain', label: 'Plain counter' },
+  { mode: 'atomic', label: 'Atomic counter' },
+  { mode: 'synchronized', label: 'Synchronized counter' },
+] as const
+const complete = computed(() => raceThreads.every(thread => !canSchedule(schedule.value, thread)))
+const results = computed(() => complete.value
+  ? counterModes.map(({ mode, label }) => ({
+    label,
+    output: raceReplay(schedule.value, mode).steps.at(-1)?.scene.output[0],
+  }))
+  : [])
 
 function run(thread: RaceThread) {
   if (replay.value || !canSchedule(schedule.value, thread)) return
   schedule.value.push(thread)
-  if (raceThreads.every(choice => !canSchedule(schedule.value, choice))) markDone('race-condition')
+  if (complete.value) markDone('race-condition')
+}
+
+function loadLostUpdate() {
+  replay.value = null
+  schedule.value = [...raceThreads, ...raceThreads, ...raceThreads]
 }
 
 function startReplay(mode: CounterMode) {
@@ -27,6 +44,7 @@ function startReplay(mode: CounterMode) {
 function move(delta: number) {
   if (replay.value) {
     replay.value.turn = Math.max(0, Math.min(schedule.value.length, replay.value.turn + delta))
+    if (complete.value && replay.value.turn === schedule.value.length) markDone('race-condition')
   }
 }
 
@@ -46,10 +64,12 @@ function reset() {
         <div v-if="!replay" class="race-actions" role="group" aria-label="Choose the next thread">
           <button v-for="thread in raceThreads" :key="thread" type="button" class="btn btn-primary"
                   :disabled="!canSchedule(schedule, thread)" @click="run(thread)">Run {{ thread }}</button>
+          <button type="button" class="btn" @click="loadLostUpdate">Load lost update example</button>
         </div>
         <div v-else class="race-actions" role="group" aria-label="Step through the saved schedule">
           <button type="button" class="btn" :disabled="turn === 0" @click="move(-1)">Previous turn</button>
           <button type="button" class="btn btn-primary" :disabled="turn === schedule.length" @click="move(1)">Next turn</button>
+          <button type="button" class="btn" :disabled="turn === schedule.length" @click="move(schedule.length)">Finish replay</button>
           <button type="button" class="btn btn-ghost" @click="replay = null">Edit schedule</button>
         </div>
 
@@ -58,13 +78,19 @@ function reset() {
             {{ thread }}
           </li>
         </ol>
+        <div v-if="results.length" aria-live="polite">
+          <h3>Final output for this schedule</h3>
+          <dl class="race-results">
+            <div v-for="result in results" :key="result.label">
+              <dt>{{ result.label }}</dt>
+              <dd>{{ result.output }}</dd>
+            </div>
+          </dl>
+        </div>
         <div class="race-actions" role="group" aria-label="Replay the recorded schedule">
-          <button type="button" class="btn" :aria-pressed="replay?.mode === 'plain'" :disabled="!schedule.length"
-                  @click="startReplay('plain')">Replay plain counter</button>
-          <button type="button" class="btn" :aria-pressed="replay?.mode === 'atomic'" :disabled="!schedule.length"
-                  @click="startReplay('atomic')">Replay atomic counter</button>
-          <button type="button" class="btn" :aria-pressed="replay?.mode === 'synchronized'" :disabled="!schedule.length"
-                  @click="startReplay('synchronized')">Replay synchronized counter</button>
+          <button v-for="counter in counterModes" :key="counter.mode" type="button" class="btn"
+                  :aria-pressed="replay?.mode === counter.mode" :disabled="!schedule.length"
+                  @click="startReplay(counter.mode)">Replay {{ counter.label.toLowerCase() }}</button>
           <button type="button" class="btn btn-ghost" :disabled="!schedule.length" @click="reset">Reset schedule</button>
         </div>
       </section>

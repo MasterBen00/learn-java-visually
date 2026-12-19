@@ -180,6 +180,11 @@ button, select, input { font: inherit; color: inherit; }
 .race-controls { display: grid; gap: 10px; }
 .race-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .race-actions button[aria-pressed="true"] { border-color: var(--a2); }
+.race-results {
+  display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 0;
+}
+.race-results > div { padding: 6px 10px; border: 1px solid var(--border-strong); border-radius: 8px; }
+.race-results dd { margin: 0; font-weight: 700; }
 .race-turns { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .race-turns li {
   padding: 4px 9px; font: 13px var(--mono);
