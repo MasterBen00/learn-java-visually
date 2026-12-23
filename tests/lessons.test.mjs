@@ -92,6 +92,26 @@ for (const lesson of lessons) {
   })
 }
 
+test('the deadlock closes a circular wait, and one lock order avoids it', () => {
+  const { steps } = lessons.find(item => item.id === 'deadlock')
+  const cells = (step, id) => Object.fromEntries(
+    step.scene.regions.flatMap(region => region.objs).find(obj => obj.id === id).cells.map(cell => [cell.name, cell.value]))
+  const stuck = steps.find(step => step.title.includes('deadlock'))
+  assert.deepEqual(cells(stuck, '@a'), { owner: 'T1', waiting: 'T2' })
+  assert.deepEqual(cells(stuck, '@b'), { owner: 'T2', waiting: 'T1' })
+  assert.deepEqual(stuck.scene.stacks.filter(stack => stack.state === 'blocked').map(stack => stack.thread), ['T1', 'T2'])
+  assert.deepEqual(steps.at(-1).scene.output, ['stuck: true', 'done', 'done', 'no deadlock'])
+  assert.equal(cells(steps.at(-1), '@c').owner, 'none')
+})
+
+test('the volatile lesson presents a stale read as allowed, not certain', () => {
+  const lesson = lessons.find(item => item.id === 'volatile-visibility')
+  assert.match(lesson.simplifies, /only allows a stale read/)
+  const [visibility, atomicity] = lesson.steps.filter(step => step.quiz).map(step => step.quiz)
+  assert.equal(visibility.options[visibility.answer], 'It may stop, or it may keep looping')
+  assert.equal(atomicity.options[atomicity.answer], '1 or 2')
+})
+
 test('quiz answers match what the program prints next', () => {
   const checks = {
     'values-and-references': '5 6 9',

@@ -9,7 +9,7 @@ export type Val = Prim | Ref
 
 export interface Cell { name: string; value: Val }
 export interface Frame { key: string; name: string; vars: Cell[] }
-export interface Stack { thread: string; frames: Frame[]; note?: string }
+export interface Stack { thread: string; frames: Frame[]; note?: string; state?: string }
 export type Tone = 'garbage' | 'muted' | 'hot'
 export interface Obj { id: string; type: string; kind: 'object' | 'array'; cells: Cell[]; tone?: Tone; note?: string }
 export interface Region { name: string; hint?: string; objs: Obj[] }
@@ -118,6 +118,12 @@ export class Trace {
   threadNote(thread: string, note?: string) {
     this.stack(thread).note = note
     this.changes.add(`t:${thread}`)
+    return this
+  }
+
+  /** Label the top frame, for example "blocked", instead of the default "running". */
+  threadState(thread: string, state?: string) {
+    this.stack(thread).state = state
     return this
   }
 

@@ -2,7 +2,7 @@
 
 **java.baniamin.com** · Interactive Java 25 lessons. Step through short programs and watch the stack, the heap and every reference change as each line runs, then predict what happens next.
 
-## Lessons (18)
+## Lessons (20)
 
 | Track | Lessons |
 |---|---|
@@ -11,7 +11,7 @@
 | Objects & types | Inheritance & dynamic dispatch · Records, sealed types & patterns |
 | Methods & errors | Recursion & the call stack · Exceptions & stack unwinding |
 | Functional | Lambdas & captured variables · Streams are lazy |
-| Concurrency | Threads & a race condition · Virtual threads |
+| Concurrency | Threads & a race condition · volatile & visibility · Deadlock · Virtual threads |
 | JVM internals | Generational GC (G1) |
 
 Code samples use Java 25 compact source files (`void main()`, `IO.println`). Each lesson states what its model simplifies and links the Java SE 25 reference.

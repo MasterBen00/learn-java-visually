@@ -38,6 +38,156 @@ function race(): Lesson {
   }
 }
 
+function volatileVisibility(): Lesson {
+  const t = new Trace(`
+    class Flags {
+        boolean plain;
+        volatile boolean safe;
+    }
+
+    void main() throws InterruptedException {
+        var f = new Flags();
+        var t1 = Thread.ofPlatform().daemon().start(() -> {
+            while (!f.plain) { }
+        });
+        var t2 = Thread.ofPlatform().daemon().start(() -> {
+            while (!f.safe) { }
+            IO.println("T2 stopped");
+        });
+        f.plain = true;
+        f.safe = true;
+        t2.join();
+        t1.join(1000);
+        IO.println("T1 alive: " + t1.isAlive());
+    }
+  `, { threads: ['main', 'T1', 'T2'] })
+  t.threadNote('T1', 'not started').threadNote('T2', 'not started')
+  t.call('main()').alloc('@1', 'Flags', { plain: false, safe: false }, { note: 'shared' }).set('f', ref('@1'))
+    .step('var f = new Flags()', 'Two stop flags', 'Both flags start as false. The only difference is that safe is declared volatile.')
+  t.threadNote('T1').call('run()', { f: ref('@1'), 'plain read': false }, 'T1').set('t1', 'Thread[T1]')
+    .step('while (!f.plain)', 'T1 watches the plain flag', 'T1 loops until it reads plain as true. Nothing in the loop synchronizes with another thread.')
+  t.threadNote('T2').call('run()', { f: ref('@1'), 'safe read': false }, 'T2').set('t2', 'Thread[T2]')
+    .step('while (!f.safe)', 'T2 watches the volatile flag', 'T2 runs the same kind of loop, but every check is a volatile read.')
+  t.put('@1', 'plain', true)
+    .step('f.plain = true', 'main sets the plain flag', 'main writes true. There is no happens-before relationship between this write and T1’s reads.', {
+      question: 'What does Java guarantee about T1 now?',
+      options: ['It may stop, or it may keep looping', 'It stops on its next check', 'It always loops forever', 'It throws an exception'],
+      answer: 0,
+      why: 'Without a happens-before relationship, the memory model permits T1 to keep seeing false. It does not require that: T1 may also see true and stop.',
+    })
+  t.set('plain read', false, 'T1').panel('Why a stale read is allowed', ['no happens-before from the write to the read', 'the JIT may read plain once and reuse the value', 'allowed, not certain: another run may stop'])
+    .step('while (!f.plain)', 'T1 may still see false', 'In this run T1 keeps using the old value. That is a permitted result, not a certain one. The same code may appear to work on another machine or run.')
+  t.put('@1', 'safe', true)
+    .step('f.safe = true', 'main sets the volatile flag', 'A volatile write happens-before every later volatile read of the same field.')
+  t.set('safe read', true, 'T2').unpanel('Why a stale read is allowed')
+    .panel('What volatile guarantees', ['later reads of safe see true', 'writes main made before it are visible too'])
+    .step('while (!f.safe)', 'T2 sees true', 'T2’s next check reads true and the loop ends. If T2 read plain now, it would also have to see true, because main wrote it before safe.')
+  t.ret('T2').threadNote('T2', 'finished').out('T2 stopped')
+    .step('IO.println("T2 stopped")', 'T2 stops', 'T2 leaves the loop, prints and finishes. main’s t2.join() returns.')
+  t.unpanel('What volatile guarantees')
+    .panel('volatile int n; n++ in two threads', ['A reads 0', 'B reads 0', 'A writes 1', 'B writes 1 → one update lost'])
+    .step('volatile boolean safe', 'volatile is not atomic', 'volatile suits a flag that is simply set. It does not make count++ atomic: that is still a read, an add and a write, and two threads can interleave. Use AtomicInteger or a lock for counters.', {
+      question: 'Two threads each run n++ once on a volatile int that starts at 0. What can n be afterwards?',
+      options: ['1 or 2', 'Always 2', 'Always 1', '0, 1 or 2'],
+      answer: 0,
+      why: 'Both threads can read 0 before either writes, giving 1. If one finishes before the other reads, the result is 2.',
+    })
+  t.out('T1 alive: true')
+    .step('IO.println("T1 alive: "', 'T1 is still looping in this run', 'main waits up to a second for T1, then reports. This run prints true; false is also allowed. T1 is a daemon thread, so the JVM can still exit.')
+  return {
+    id: 'volatile-visibility', title: 'volatile & visibility', track: 'Concurrency', level: 'Advanced', glyph: '◉',
+    summary: 'A stop flag another thread may never see, and what volatile does and does not fix.',
+    code: t.code, steps: t.steps,
+    simplifies: 'This is one permitted run. Without volatile the memory model only allows a stale read; it does not require one. The heap shows the latest write, while “plain read” and “safe read” show what each thread’s last check returned. They are not Java variables. Real CPUs and JIT compilers reach these results in different ways.',
+    reference: { label: 'JLS 25 §8.3.1.4 volatile fields', url: 'https://docs.oracle.com/javase/specs/jls/se25/html/jls-8.html#jls-8.3.1.4' },
+  }
+}
+
+function deadlock(): Lesson {
+  const t = new Trace(`
+    void useBoth(Object first, Object second) {
+        synchronized (first) {
+            synchronized (second) {
+                IO.println("done");
+            }
+        }
+    }
+
+    Thread start(Runnable task) {
+        return Thread.ofPlatform().daemon().start(task);
+    }
+
+    void main() throws InterruptedException {
+        var a = new Object();
+        var b = new Object();
+        var t1 = start(() -> useBoth(a, b));
+        var t2 = start(() -> useBoth(b, a));
+        t1.join(1000);
+        t2.join(1000);
+        IO.println("stuck: " + (t1.isAlive() && t2.isAlive()));
+
+        var c = new Object();
+        var d = new Object();
+        var t3 = start(() -> useBoth(c, d));
+        var t4 = start(() -> useBoth(c, d));
+        t3.join();
+        t4.join();
+        IO.println("no deadlock");
+    }
+  `, { threads: ['main', 'T1', 'T2', 'T3', 'T4'] })
+  for (const thread of ['T1', 'T2', 'T3', 'T4']) t.threadNote(thread, 'not started')
+  const lock = (id: string) => t.alloc(id, 'Object', { owner: 'none' }, { note: 'used as a lock' })
+  t.call('main()')
+  lock('@a').set('a', ref('@a'))
+  lock('@b').set('b', ref('@b'))
+    .step('var b = new Object()', 'Two locks', 'Every Java object has a monitor that synchronized can lock. Only one thread can own a monitor at a time.')
+  t.threadNote('T1').call('useBoth()', { first: ref('@a'), second: ref('@b') }, 'T1').set('t1', 'Thread[T1]')
+    .step('var t1', 'T1 will lock a, then b', 'For T1, first is a and second is b.')
+  t.threadNote('T2').call('useBoth()', { first: ref('@b'), second: ref('@a') }, 'T2').set('t2', 'Thread[T2]')
+    .step('var t2', 'T2 will lock b, then a', 'T2 calls the same method with the arguments swapped, so it takes the locks in the opposite order.')
+  t.put('@a', 'owner', 'T1')
+    .step('synchronized (first)', 'T1 locks a', 'a is free, so T1 becomes its owner.')
+  t.put('@b', 'owner', 'T2')
+    .step('synchronized (first)', 'T2 locks b', 'Before T1 takes its second lock, T2 runs and locks b.', {
+      question: 'T1 now needs b and T2 needs a. What happens?',
+      options: ['Both wait forever', 'T1 takes b from T2', 'Java detects it and throws an exception', 'Both print done'],
+      answer: 0,
+      why: 'Each thread keeps the lock it has while waiting for the other. A synchronized wait has no timeout, and Java does not break deadlocks for you.',
+    })
+  t.put('@b', 'waiting', 'T1').threadState('T1', 'blocked')
+    .step('synchronized (second)', 'T1 waits for b', 'b belongs to T2, so T1 blocks. It still owns a.')
+  t.put('@a', 'waiting', 'T2').threadState('T2', 'blocked')
+    .panel('Circular wait', ['T1 owns a, waits for b', 'T2 owns b, waits for a', 'neither can continue'])
+    .step('synchronized (second)', 'T2 waits for a: deadlock', 'T2 blocks too, and the circle is closed. A thread dump (jcmd <pid> Thread.print) reports this kind of deadlock.')
+  t.out('stuck: true')
+    .step('IO.println("stuck: "', 'main gives up waiting', 'join(1000) returns after about a second even though the threads are still alive. They are daemon threads, so they will not keep the JVM running.')
+  lock('@c').set('c', ref('@c'))
+  lock('@d').set('d', ref('@d'))
+    .unpanel('Circular wait').panel('The fix: one lock order', ['every thread locks c before d', 'a circular wait cannot form'])
+    .step('var d = new Object()', 'Try again with new locks', 'a and b are still held, so the second half uses c and d.')
+  t.threadNote('T3').call('useBoth()', { first: ref('@c'), second: ref('@d') }, 'T3').set('t3', 'Thread[T3]')
+    .threadNote('T4').call('useBoth()', { first: ref('@c'), second: ref('@d') }, 'T4').set('t4', 'Thread[T4]')
+    .step('var t4', 'Same order in both threads', 'T3 and T4 both lock c first and d second.')
+  t.put('@c', 'owner', 'T3').put('@c', 'waiting', 'T4').threadState('T4', 'blocked')
+    .step('synchronized (first)', 'T4 waits before holding anything', 'T3 gets c. T4 blocks on c without owning d, so it cannot get in T3’s way.')
+  t.put('@d', 'owner', 'T3').out('done')
+    .step('IO.println("done")', 'T3 gets both locks', 'd is free, so T3 takes it and does its work.')
+  t.put('@d', 'owner', 'none').put('@c', 'owner', 'T4').put('@c', 'waiting', 'none').threadState('T4')
+    .ret('T3').threadNote('T3', 'finished')
+    .step('synchronized (first)', 'T3 releases, T4 continues', 'Leaving each synchronized block releases its lock. T4 can now own c.')
+  t.put('@c', 'owner', 'none').ret('T4').threadNote('T4', 'finished').out('done')
+    .step('IO.println("done")', 'T4 finishes too', 'T4 locks d, prints and releases both locks. Waiting was short because there was no circle.')
+  t.out('no deadlock').panel('In real code', ['pick one global order, such as by account id', 'hold as few locks as possible', 'or use ReentrantLock.tryLock with a timeout'])
+    .step('IO.println("no deadlock")', 'Consistent order fixes it', 'Both joins return. With one agreed order for these locks, this deadlock cannot happen, whatever the scheduler does.')
+  return {
+    id: 'deadlock', title: 'Deadlock', track: 'Concurrency', level: 'Advanced', glyph: '⊗',
+    summary: 'Two threads, two locks, opposite order. Then the fix: always lock in the same order.',
+    code: t.code, steps: t.steps,
+    simplifies: 'This is one possible interleaving. If one thread gets both locks before the other starts, the first pair finishes too and the program prints “stuck: false”. That is common in a program this short. “owner” and “waiting” show monitor state kept by the JVM, not fields of Object. Lambda objects and the start() frame are not drawn.',
+    reference: { label: 'JLS 25 §17.1 Synchronization', url: 'https://docs.oracle.com/javase/specs/jls/se25/html/jls-17.html#jls-17.1' },
+  }
+}
+
 function virtualThreads(): Lesson {
   const t = new Trace(`
     void main() throws Exception {
@@ -220,6 +370,6 @@ function gc(): Lesson {
   }
 }
 
-export const concurrencyLessons = [race(), virtualThreads()]
+export const concurrencyLessons = [race(), volatileVisibility(), deadlock(), virtualThreads()]
 export const functionalLessons = [lambdas(), streams()]
 export const jvmLessons = [gc()]

@@ -20,7 +20,7 @@ export const tracks: { name: Track; blurb: string }[] = [
   { name: 'Objects & types', blurb: 'Dispatch, records, sealed types and pattern matching.' },
   { name: 'Methods & errors', blurb: 'The call stack, recursion and exceptions.' },
   { name: 'Functional', blurb: 'Lambdas and lazy stream pipelines.' },
-  { name: 'Concurrency', blurb: 'Shared state, races and virtual threads.' },
+  { name: 'Concurrency', blurb: 'Shared state, visibility, locks and virtual threads.' },
   { name: 'JVM internals', blurb: 'How the garbage collector reclaims memory.' },
 ]
 

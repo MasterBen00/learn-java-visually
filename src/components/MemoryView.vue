@@ -97,7 +97,7 @@ watch(() => props.scene, async () => { await nextTick(); layout() }, { deep: fal
               <div v-if="stack.note && !stack.frames.length" class="thread-note" :class="{ chg: isChanged('t:' + stack.thread) }">{{ stack.note }}</div>
               <div v-for="(frame, fi) in [...stack.frames].reverse()" :key="frame.key" class="frame"
                    :class="{ top: fi === 0, chg: isChanged(frame.key) }">
-                <div class="frame-head"><span>{{ frame.name }}</span><small v-if="fi === 0">running</small></div>
+                <div class="frame-head"><span>{{ frame.name }}</span><small v-if="fi === 0">{{ stack.state ?? 'running' }}</small></div>
                 <div v-if="!frame.vars.length" class="frame-empty">no locals yet</div>
                 <div v-for="cell in frame.vars" :key="cell.name" class="row" :class="{ chg: isChanged(frame.key + '.' + cell.name) }">
                   <span class="k">{{ cell.name }}</span>
