@@ -54,3 +54,7 @@ npm run deploy     # by hand; Cloudflare also publishes every push to main (Work
 ```
 
 Static assets on Cloudflare Workers with single-page-application fallback, so deep links work. Vue 3, Vue Router, TypeScript and Vite; fonts are self-hosted.
+
+## Licence
+
+The code is open source under the [MIT licence](LICENSE).
