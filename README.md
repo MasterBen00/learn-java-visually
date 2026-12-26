@@ -50,7 +50,7 @@ npm ci
 npm run dev        # local dev server
 npm test           # lesson integrity tests
 npm run build      # type-check + production build into dist/
-npm run deploy     # build + wrangler deploy (Worker "learn-java-visually", java.baniamin.com)
+npm run deploy     # by hand; Cloudflare also publishes every push to main (Worker "learn-java-visually", java.baniamin.com)
 ```
 
 Static assets on Cloudflare Workers with single-page-application fallback, so deep links work. Vue 3, Vue Router, TypeScript and Vite; fonts are self-hosted.
